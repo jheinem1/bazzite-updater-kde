@@ -455,7 +455,7 @@ StatefulApp.StatefulWindow {
         objectName: "rebootAction"
         tooltip: i18n("Restart the system after confirmation")
         text: i18n("Reboot System")
-        icon.name: AppState.commandSucceeded ? "system-shutdown-update-symbolic" : "system-shutdown-symbolic"
+        icon.name: AppData.ostree.hasPendingDeployment() ? "system-shutdown-update-symbolic" : "system-shutdown-symbolic"
 
         enabled: !AppState.commandRunning
 

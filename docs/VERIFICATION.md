@@ -33,6 +33,13 @@ Reviewed upstream `2405a6daf170c7d5dd4bdcb2689980d433dcf2b3..1e507795d0a113fb462
 - Kept the fork's existing booted/pending deployment parser and status checks. They already distinguish unknown status from “no restart needed” ([upstream #43](https://github.com/rfrench3/bazzite-updater/issues/43)) and use deployment metadata for the booted build date rather than the base distribution's date.
 - Did not import the layered-package remove/reset operations, Gamescope-specific rebase controls, QML restructuring, translation files tied to upstream UI, version bump, or dev-container changes. The fork keeps its existing KDE pages and configuration. Desktop CI already builds with Ninja (upstream #66).
 
+## Upstream maintenance: December 1, 2026
+
+Reviewed upstream `1e507795d0a113fb4624988929b8c04302788736..075fca54b22b394ef986570f27b5b46efc528083` (14 commits), including upstream release 1.3.0.
+
+- Adapted [`7769ef9`](https://github.com/rfrench3/bazzite-updater/commit/7769ef99c01605a66f62f79271cf227756bfdd08) using the fork's existing pending-deployment parser. The restart icon indicates a pending deployment, not any successful command. Isolated UI checks assert pending, booted-only, and unknown states without restarting the system.
+- Did not import the in-progress controller, drawer, and page redesign or translations tied to it. The layered-package dialog points to removal controls the fork does not ship, so neither the dialog nor the remove/reset actions were ported. Upstream fake tools target its separate layered-package flow; this change uses the fork's existing isolated fixtures.
+
 ## Screenshots
 
 These are actual rendered Qt/Kirigami windows with preview fixture data, not installed-app or physical-system-update captures.

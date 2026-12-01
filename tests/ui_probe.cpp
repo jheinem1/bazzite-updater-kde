@@ -178,6 +178,8 @@ void startUiProbe(QQmlApplicationEngine &engine, QApplication &app)
         check("booted and pending digests stay distinct",
               named("bootedImageDigest")->property("text").toString() == booted.digest
                   && named("pendingImageDigest")->property("text").toString() == staged.digest);
+        check("reboot icon shows a real pending deployment",
+              evaluate("actionReboot.icon.name").toString() == "system-shutdown-update-symbolic");
         screenshot("deployment-identity");
         data->ostree = {};
         Q_EMIT data->ostreeChanged();
@@ -185,7 +187,13 @@ void startUiProbe(QQmlApplicationEngine &engine, QApplication &app)
         check("missing booted identity is explicit", named("bootedImageReference")->property("text").toString() == "Unavailable");
         check("missing deployment does not invent pending update",
               !data->ostree.hasPendingDeployment() && !named("pendingImageReference")->property("visible").toBool());
+        check("reboot icon is neutral when deployment status is unknown",
+              evaluate("actionReboot.icon.name").toString() == "system-shutdown-symbolic");
         screenshot("deployment-unavailable");
+        data->ostree = Ostree{{booted}};
+        Q_EMIT data->ostreeChanged();
+        check("reboot icon is neutral when only the booted deployment exists",
+              evaluate("actionReboot.icon.name").toString() == "system-shutdown-symbolic");
         data->ostree = fixture;
         Q_EMIT data->ostreeChanged();
         QTest::qWait(200);
