@@ -12,6 +12,31 @@ FormCard.AboutPage {
         active: !globalDrawer.controllerNavigationActive
     }
 
+
+    // Older Kirigami Addons draw a separator after Homepage even when all
+    // other links are hidden. Newer AboutPages use a grid and have none.
+    Component.onCompleted: Qt.callLater(function () {
+        page.hideOrphanedHomepageSeparator(page.flickable.contentItem)
+    })
+
+    function hideOrphanedHomepageSeparator(item) {
+        for (const child of item.children) {
+            if (child instanceof FormCard.FormDelegateSeparator
+                    && child.above instanceof FormCard.FormLinkDelegate
+                    && child.above.url.toString() === page.aboutData.homepage
+                    && child.below instanceof FormCard.FormLinkDelegate) {
+                const links = item.children.filter(sibling =>
+                    sibling instanceof FormCard.FormLinkDelegate && sibling !== child.above)
+                child.visible = Qt.binding(() => child.above.visible
+                    && links.some(link => link.visible))
+                return true
+            }
+            if (hideOrphanedHomepageSeparator(child))
+                return true
+        }
+        return false
+    }
+
     function grabScrollbar(item) {
         if (item.contentItem?.ScrollBar?.vertical)
             return item.contentItem.ScrollBar.vertical;
