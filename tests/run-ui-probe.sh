@@ -6,7 +6,9 @@ build=${1:-"$root/build-test"}
 out=${2:-"$root/evidence"}
 mkdir -p "$out/config/bazzite-updater" "$out/home" "$out/light" "$out/dark"
 cp "$root/src/resources/KAboutData_OS.json" "$root/src/resources/rebase-targets.json" "$out/config/bazzite-updater/"
-printf '[Commands]\nsystemUpdateCommand=/usr/bin/false\nallowEarlyExit=false\n[Rebase]\nenabled=true\n' > "$out/config/bazzite-updater/config.ini"
+printf '[Commands]\nsystemUpdateCommand=ui-probe-update-fixture\nallowEarlyExit=false\n[Rebase]\nenabled=true\n' > "$out/config/bazzite-updater/config.ini"
+# Leave the last UUPD record unterminated to exercise the process drain on exit.
+export UPDATER_UI_PROBE_UPDATE_OUTPUT="$(cat "$root/tests/uupd-missing-layered.jsonl")"
 export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
 export QT_QUICK_CONTROLS_STYLE=org.kde.desktop QT_STYLE_OVERRIDE=breeze
 export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true

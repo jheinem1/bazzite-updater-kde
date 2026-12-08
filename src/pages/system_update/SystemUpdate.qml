@@ -83,8 +83,7 @@ AppPage {
                             showPassiveNotification(i18n("Deployment status is unavailable. Check whether a reboot is required."), Kirigami.long);
                     });
                 }, errorMessage => {
-                    errorDialog.subtitle = errorMessage;
-                    AppDialogManager.show(errorDialog);
+                    AppDialogManager.show(errorDialogComponent.createObject(page, { diagnostic: errorMessage }));
                 });
             }
     }
@@ -111,32 +110,35 @@ AppPage {
         }
     ]
 
-    AppDialog {
-        id: errorDialog
-        titleStart: i18n("Update Error")
-        standardButtons: Kirigami.Dialog.NoButton
+    Component {
+        id: errorDialogComponent
 
-        subtitle: ""
+        AppDialog {
+            id: errorDialog
+            required property string diagnostic
+            titleStart: i18n("Update Error")
+            standardButtons: Kirigami.Dialog.NoButton
 
-        customFooterActions: [
-            Kirigami.Action {
-                id: errorDialogConfirm
-                text: i18n("OK")
-
-                onTriggered: errorDialog.accept()
+            QQC2.Label {
+                Layout.fillWidth: true
+                text: errorDialog.diagnostic
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
             }
-        ]
 
-        function handleInput(buttonId, button_down) {
-            if (!button_down)
-                return;
-            switch (buttonId) {
-            case 0: // A
-                errorDialogConfirm.trigger();
-                break;
-            case 1: // B
-                errorDialogConfirm.trigger();
-                break;
+            customFooterActions: [
+                Kirigami.Action {
+                    id: errorDialogConfirm
+                    text: i18n("OK")
+                    onTriggered: errorDialog.accept()
+                }
+            ]
+
+            onClosed: destroy()
+
+            function handleInput(buttonId, button_down) {
+                if (button_down && (buttonId === 0 || buttonId === 1))
+                    errorDialogConfirm.trigger();
             }
         }
     }

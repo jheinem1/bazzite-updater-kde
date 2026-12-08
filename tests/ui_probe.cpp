@@ -334,16 +334,43 @@ void startUiProbe(QQmlApplicationEngine &engine, QApplication &app)
         appState.setCommandSucceeded(false); // Allow a synthetic retry after a prior successful session state.
         auto *retryButton = qobject_cast<QQuickItem *>(named("updateButton"));
         check("retry button exists", retryButton != nullptr);
-        if (retryButton) {
+        const auto clickUpdate = [&]() {
+            if (!retryButton)
+                return;
             QTest::mouseClick(window,
                               Qt::LeftButton,
                               Qt::NoModifier,
                               retryButton->mapToScene(QPointF(retryButton->width() / 2, retryButton->height() / 2)).toPoint());
             QTest::qWait(500);
-        }
+        };
+        clickUpdate();
         check("retry clears previous success", !evaluate("Boolean(sessionStorage.updateCompleted)").toBool());
         check("failed retry displays latest outcome",
               evaluate("Boolean(sessionStorage.updateFailed)").toBool() && named("updateStatus")->property("text").toString() == "Update failed");
+        check("module failure survives a zero process exit", !appState.commandRunning() && !appState.commandSucceeded());
+        const auto *steps = backend->m_updateStepsModel;
+        check("system module fails and completed Flatpak remains successful",
+              steps->modules() == QStringList{"system", "flatpak"} &&
+                  steps->data(steps->index(0, 0), UpdateStepsNS::EXIT_STATUS).toInt() == UpdateStepsNS::ERROR &&
+                  steps->data(steps->index(1, 0), UpdateStepsNS::EXIT_STATUS).toInt() == UpdateStepsNS::SUCCESS);
+        check("distinct diagnostics queue once and the disk warning stays first",
+              evaluate("AppDialogManager.dialogs.length === 2 && AppDialogManager.activeDialog.diagnostic.includes('not enough free space')").toBool());
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(350);
+        const QString missing = "These layered packages were unavailable during the system update: coolercontrol, old-driver";
+        check("missing packages from unterminated summary are shown without decoration or extra lines",
+              evaluate("AppDialogManager.activeDialog?.diagnostic || ''").toString() == missing);
+        screenshot("missing-layered-packages");
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTest::qWait(350);
+        check("dismissing both diagnostics clears the queue", evaluate("AppDialogManager.dialogs.length === 0").toBool());
+        backend->m_console->copyToClipboard();
+        check("specific diagnostic stays in Details after dismissal", QApplication::clipboard()->text().contains(missing));
+
+        qunsetenv("UPDATER_UI_PROBE_UPDATE_OUTPUT");
+        clickUpdate();
+        check("plain command failure does not repeat a previous run's diagnostics",
+              evaluate("Boolean(sessionStorage.updateFailed) && AppDialogManager.dialogs.length === 0").toBool());
         evaluate("sessionStorage.updateFailed = false");
         // Dismiss passive feedback before the clean responsive previews.
         evaluate("root.hidePassiveNotification()");

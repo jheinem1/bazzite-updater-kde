@@ -24,6 +24,12 @@ void startProcess(QProcess *process, const QStringList &command)
 #ifdef BAZZITE_UPDATER_UI_PROBE
     // Regression builds must never execute system update, rebase, rollback, or reboot.
     qWarning() << "UI probe blocked command launch" << command;
+    if (command == QStringList{u"/usr/bin/sh"_s, u"-c"_s, u"ui-probe-update-fixture"_s}
+        && qEnvironmentVariableIsSet("UPDATER_UI_PROBE_UPDATE_OUTPUT")) {
+        // Pass the fixture as data to a fixed executable. No configured command is run.
+        process->start(u"/usr/bin/printf"_s, {u"%s"_s, qEnvironmentVariable("UPDATER_UI_PROBE_UPDATE_OUTPUT")});
+        return;
+    }
     process->start(u"/usr/bin/false"_s);
     return;
 #endif

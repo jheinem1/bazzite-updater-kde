@@ -1,0 +1,7 @@
+{"level":"INFO","module":"system","msg":"Updating","output":"System module is starting."}
+{"level":"INFO","module":"system","msg":"Command output","output":"error: Insufficient free space"}
+{"level":"INFO","module":"system","msg":"Command output","output":"min-free-space-percent"}
+{"level":"INFO","module":"system","msg":"Command output","output":"error: Packages not found:   "}
+{"level":"INFO","module":"flatpak","msg":"Command output","output":"error: Packages not found: unrelated-flatpak"}
+{"level":"INFO","module":"flatpak","msg":"Flatpak module has completed.","exit_code":0}
+{"level":"ERROR","module":"system","msg":"module_fail","output":"Pulling manifest\n\u001b[31merror: Packages not found: coolercontrol, old-driver\u001b[0m\r\nCleanup complete"}

@@ -75,7 +75,7 @@ bool Model::runProcess(QStringList process,
     };
 
     auto makeLogger = [=](Console::LogLevel level, QProcess::ProcessChannel channel) {
-        return [=]() {
+        return [=](bool flushPartial) {
             command->setReadChannel(channel);
             while (command->canReadLine()) {
                 const QByteArray line = command->readLine();
@@ -85,26 +85,39 @@ bool Model::runProcess(QStringList process,
 
                 lineHandler(QString::fromUtf8(line), level);
             }
+            if (flushPartial) {
+                const QByteArray tail = command->readAll();
+                if (!tail.isEmpty())
+                    lineHandler(QString::fromUtf8(tail), level);
+            }
         };
     };
 
     auto loggerInfo = makeLogger(Console::LogLevel::Info, QProcess::ProcessChannel::StandardOutput);
     auto loggerError = makeLogger(Console::LogLevel::Error, QProcess::ProcessChannel::StandardError);
 
-    connect(command, &QProcess::readyReadStandardOutput, this, loggerInfo);
-    connect(command, &QProcess::readyReadStandardError, this, loggerError);
+    connect(command, &QProcess::readyReadStandardOutput, this, [=]() { loggerInfo(false); });
+    connect(command, &QProcess::readyReadStandardError, this, [=]() { loggerError(false); });
 
     connect(command, &QProcess::finished, this, [=, this](int exitCode, QProcess::ExitStatus exitStatus) {
+        loggerInfo(true);
+        loggerError(true);
         newLine(u"Command finished with exit code %1 and exit status %2"_s.arg(exitCode).arg(exitStatus), Console::LogLevel::Info);
-        onFinish(exitCode);
+        if (onFinish)
+            onFinish(exitCode);
         processRunning = false;
         Q_EMIT processRunningChanged();
         command->deleteLater();
     });
 
     connect(command, &QProcess::errorOccurred, this, [=, this](QProcess::ProcessError error) {
+        // A crash can also emit finished. Complete the command only once.
+        command->disconnect(this);
+        loggerInfo(true);
+        loggerError(true);
         newLine(u"Command failed with error code: %1"_s.arg(error), Console::LogLevel::Error);
-        onError(error);
+        if (onError)
+            onError(error);
         processRunning = false;
         Q_EMIT processRunningChanged();
         command->deleteLater();

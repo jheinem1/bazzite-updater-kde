@@ -11,6 +11,21 @@
 
 using namespace Qt::StringLiterals;
 
+QStringList UpdateOutput::missingLayeredPackages(const QString &output)
+{
+    constexpr QLatin1StringView prefix("error: Packages not found:");
+    QStringList missing;
+    for (auto line : QStringView(output).split(u'\n')) {
+        line = line.trimmed();
+        if (!line.startsWith(prefix))
+            continue;
+        const auto packages = line.sliced(prefix.size()).trimmed();
+        if (!packages.isEmpty())
+            missing.append(packages.toString());
+    }
+    return missing;
+}
+
 UpdateOutput::Line UpdateOutput::parse(const QString &module, const QString &output, const QString &message)
 {
     Line line{output.isEmpty() ? message : output, std::nullopt};
