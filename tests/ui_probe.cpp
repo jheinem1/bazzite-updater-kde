@@ -20,6 +20,7 @@
 #include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QSignalSpy>
 #include <QTest>
 #include <QTimer>
 
@@ -343,11 +344,13 @@ void startUiProbe(QQmlApplicationEngine &engine, QApplication &app)
                               retryButton->mapToScene(QPointF(retryButton->width() / 2, retryButton->height() / 2)).toPoint());
             QTest::qWait(500);
         };
+        QSignalSpy deploymentRefresh(data, &AppData::ostreeChanged);
         clickUpdate();
         check("retry clears previous success", !evaluate("Boolean(sessionStorage.updateCompleted)").toBool());
         check("failed retry displays latest outcome",
               evaluate("Boolean(sessionStorage.updateFailed)").toBool() && named("updateStatus")->property("text").toString() == "Update failed");
         check("module failure survives a zero process exit", !appState.commandRunning() && !appState.commandSucceeded());
+        check("failed update refreshes deployment status", !deploymentRefresh.isEmpty());
         const auto *steps = backend->m_updateStepsModel;
         check("system module fails and completed Flatpak remains successful",
               steps->modules() == QStringList{"system", "flatpak"} &&
