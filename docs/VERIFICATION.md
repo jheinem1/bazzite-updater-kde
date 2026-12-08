@@ -45,7 +45,8 @@ Reviewed upstream `1e507795d0a113fb4624988929b8c04302788736..075fca54b22b394ef98
 Reviewed 66 commits from upstream baseline 2405a6daf170c7d5dd4bdcb2689980d433dcf2b3 through 65192ece53cefad22ccf5be9f45371676995ab02, including 1.3.0 at 6139b3b7898485d4aa384bfed54ab6dd7d82c0f6. Fork main was ae6985349553ac64398475b700965cc7dd48461c. The published image.7 tag was 86fdc8662675e20bfd2b107c9ffadcf1139a7c5e and its application source was ac7d491a0be3e82bde59a61d75b011405e2a4edb. That source includes main's restart-icon fix and the off-main About divider fix.
 
 - Adapted Robert French's missing layered-package detection from [42200d2](https://github.com/rfrench3/bazzite-updater/commit/42200d209d88cfd4e7b3e848b4e5de6cf589593c) for KDE's existing Update Error dialog and Details log. UUPD can report a module failure with a zero process exit status. The update button probe supplies a mocked UUPD failure summary and exercises both dialog messages, module states, and retry behavior.
-- The fork already has bootc progress, deployment detection, reboot status, and Ninja builds. Upstream's package-management card, remove/reset commands, associated refresh hooks, controller migration, Gamescope settings, and related translations belong to workflows outside this maintenance change.
+- Adapted the deployment refresh from [1f1a63c](https://github.com/rfrench3/bazzite-updater/commit/1f1a63c33dc156b0543ed9168def5861903544b7) for the failed update path. A system deployment can be staged before a later module fails. KDE refreshes its restart status after the overall failure, which the update button probe checks.
+- The fork already has bootc progress, deployment detection, reboot status, and Ninja builds. Upstream's package-management card, remove/reset commands, controller migration, Gamescope settings, and related translations belong to workflows outside this maintenance change.
 
 ## Screenshots
 

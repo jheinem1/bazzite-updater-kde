@@ -67,6 +67,8 @@ AppPage {
                         }
                         sessionStorage.updateFailed = true;
                         sessionStorage.mainText = "";
+                        // The system image can be staged even when another module fails.
+                        AppData.reloadOstree();
                         return;
                     }
 
