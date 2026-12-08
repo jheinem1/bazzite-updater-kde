@@ -30,6 +30,7 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QtDebug>
+#include <memory>
 #include <qcontainerfwd.h>
 #include <qfuture.h>
 #include <qjsondocument.h>
@@ -51,39 +52,44 @@ SystemUpdateBackend::SystemUpdateBackend(QObject *parent)
 
 void SystemUpdateBackend::runUpdate(QJSValue callback = QJSValue(), QJSValue messageCallback = QJSValue())
 {
+    if (m_console->processRunning || !appState.allowCommands() || blockUpdate())
+        return;
+
     m_updateStepsModel->clearData();
 
-    // parse the console output to determine if the update has failed, always initialize to false
-    static bool moduleFail;
-    moduleFail = false;
+    struct RunResult {
+        bool moduleFailed = false;
+        QStringList diagnostics;
+    };
+    const auto result = std::make_shared<RunResult>();
 
-    auto onFinish = [=, this](int exit_code) {
-        const auto conclude = [=](int code, bool command) {
-            callback.call({code});
-            appState.setUpdateRunning(false);
-            appState.setCommandSucceeded(command);
-            return;
-        };
+    const auto conclude = [=, this](bool failed) {
+        m_updateStepsModel->setAllRunningExitStatus(failed ? UpdateStepsNS::ExitStatus::ERROR : UpdateStepsNS::ExitStatus::SUCCESS);
+        callback.call({failed ? 1 : 0});
+        appState.setUpdateRunning(false);
+        appState.setCommandSucceeded(!failed);
 
-        // Ensure modules are not left as "running", an exit status of error will not be overwritten
-        m_updateStepsModel->setAllRunningExitStatus(UpdateStepsNS::ExitStatus::SUCCESS);
-
-        // Check for errors
-        if (exit_code != 0 || moduleFail == true) {
-            conclude(1, false);
-            qWarning() << "Update failed with exit code " << exit_code;
-            m_console->newLine(u"The update has failed. Read the above output for more details."_s, Console::LogLevel::Error);
-            return;
+        if (failed) {
+            result->diagnostics.removeDuplicates();
+            for (const auto &diagnostic : result->diagnostics) {
+                m_console->newLine(diagnostic, Console::LogLevel::Error);
+                messageCallback.call({diagnostic});
+            }
         }
-        conclude(0, true);
     };
 
-    auto onError = [=, this](QProcess::ProcessError error) {
+    auto onFinish = [=, this](int exit_code) {
+        const bool failed = exit_code != 0 || result->moduleFailed;
+        conclude(failed);
+        if (failed) {
+            qWarning() << "Update failed with exit code " << exit_code;
+            m_console->newLine(u"The update has failed. Read the above output for more details."_s, Console::LogLevel::Error);
+        }
+    };
+
+    auto onError = [=](QProcess::ProcessError error) {
         qWarning() << "Update errored with ProcessError " << error;
-        m_updateStepsModel->setAllRunningExitStatus(UpdateStepsNS::ExitStatus::ERROR);
-        callback.call({1});
-        appState.setUpdateRunning(false);
-        appState.setCommandSucceeded(false);
+        conclude(true);
     };
 
     auto parser = [=, this](QString line, Console::LogLevel lvl) {
@@ -112,11 +118,19 @@ void SystemUpdateBackend::runUpdate(QJSValue callback = QJSValue(), QJSValue mes
         if (const QJsonValue exitVal = json.value(u"exit_code"_s); exitVal.isDouble())
             status = exitVal.toInt() == 0 ? UpdateStepsNS::ExitStatus::SUCCESS : UpdateStepsNS::ExitStatus::ERROR;
 
+        if (msg == u"module_fail"_s)
+            status = UpdateStepsNS::ExitStatus::ERROR;
+        if (status == UpdateStepsNS::ExitStatus::ERROR)
+            result->moduleFailed = true;
+
         if (module == u"system"_s) {
-            if (output.contains(u"Insufficient free space"_s) || output.contains(u"min-free-space-percent"_s)) {
-                messageCallback.call({i18n("There is not enough free space available for system updates.")});
-                m_updateStepsModel->updateData(module, -2, -2, UpdateStepsNS::ExitStatus::NO_CHANGE, false);
-            }
+            const QString cleanOutput = formatForConsole(output);
+            if (cleanOutput.contains(u"Insufficient free space"_s) || cleanOutput.contains(u"min-free-space-percent"_s))
+                result->diagnostics.append(i18n("There is not enough free space available for system updates."));
+            for (const auto &packages : UpdateOutput::missingLayeredPackages(cleanOutput))
+                result->diagnostics.append(i18n("These layered packages were unavailable during the system update: %1", packages));
+            if (status == UpdateStepsNS::ExitStatus::SUCCESS)
+                result->diagnostics.clear();
         }
 
         const auto parsed = UpdateOutput::parse(module, output, msg);
@@ -141,10 +155,8 @@ void SystemUpdateBackend::runUpdate(QJSValue callback = QJSValue(), QJSValue mes
             log_level = LogLevel::Debug;
 
         // don't send output from module_fail, the output is the entire output of the command (very large)
-        if (msg == u"module_fail"_s) {
-            moduleFail = true;
+        if (msg == u"module_fail"_s)
             return;
-        }
 
         auto out = formatForConsole(parsed.consoleText);
         if (!out.trimmed().isEmpty())

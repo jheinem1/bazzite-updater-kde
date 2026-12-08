@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QString>
+#include <QStringList>
 #include <optional>
 
 namespace UpdateOutput
@@ -20,4 +21,7 @@ struct Line {
 
 // Parse the output field of a UUPD record, not the whole record.
 Line parse(const QString &module, const QString &output, const QString &message);
+
+// A failure summary can contain several lines of command output.
+QStringList missingLayeredPackages(const QString &output);
 }
